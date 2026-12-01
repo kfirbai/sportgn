@@ -80,7 +80,7 @@ export function StoreProvider({ children }) {
       if (res.status === 409) { toast(body.error, 'err'); load(); return false; }
       if (!res.ok) { toast(body.error || 'שגיאה', 'err'); return false; }
       versionRef.current = body.state.version;
-      setState(body.state);
+      setState((prev) => ({ ...body.state, storage: prev?.storage }));
       if (!silent) toast(body.message);
       return true;
     } catch {

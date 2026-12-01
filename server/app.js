@@ -44,7 +44,7 @@ app.get('/api/public-state', wrap(async (req, res) => {
 
 app.get('/api/admin-state', requireAdmin(async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json({ ...(await loadState()), admin: true });
+  res.json({ ...(await loadState()), admin: true, storage: { kind: storeKind, persistent: storeKind === 'supabase' || !process.env.VERCEL } });
 }));
 
 // --- auth ---

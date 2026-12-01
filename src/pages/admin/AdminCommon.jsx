@@ -58,6 +58,9 @@ export function AdminLayout() {
           <NavLink key={to} to={to} end={to === '/admin'} className="admin-link"><span>{icon}</span>{label}</NavLink>
         ))}
       </nav>
+      {state.storage && !state.storage.persistent && (
+        <div className="offline">⚠️ מסד הנתונים עדיין לא מחובר - שינויים לא יישמרו לצמיתות. אין להזין נתונים אמיתיים עד לחיבור Supabase.</div>
+      )}
       <main className="admin-main container" key={loc.pathname}><Outlet /></main>
     </div>
   );
