@@ -19,12 +19,15 @@ export function StoreProvider({ children }) {
   const tokenRef = useRef(token);
   const setToken = (t) => { tokenRef.current = t; putToken(t); setTokenState(t); };
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (v) => {
     try {
-      const res = await fetch('/api/state', { headers: tokenRef.current ? { Authorization: `Bearer ${tokenRef.current}` } : {} });
+      const admin = !!tokenRef.current;
+      const res = admin
+        ? await fetch('/api/admin-state', { headers: { Authorization: `Bearer ${tokenRef.current}` }, cache: 'no-store' })
+        : await fetch(`/api/public-state${v ? `?v=${v}` : ''}`);
+      if (admin && res.status === 401) { setToken(null); return; }
       if (!res.ok) throw new Error();
       const s = await res.json();
-      if (tokenRef.current && !s.admin) setToken(null);
       versionRef.current = s.version;
       setState(s); setError(null); setOnline(true);
     } catch {
@@ -35,17 +38,25 @@ export function StoreProvider({ children }) {
 
   useEffect(() => { load(); }, [load, token]);
 
-  // live updates
+  // live updates: poll a cheap, CDN-cached version endpoint while the tab is visible
   useEffect(() => {
-    let es, retry, poll;
-    const connect = () => {
-      es = new EventSource('/api/events');
-      es.onmessage = (e) => { setOnline(true); if (Number(e.data) !== versionRef.current) load(); };
-      es.onerror = () => { setOnline(false); es.close(); retry = setTimeout(connect, 4000); };
+    let timer, stopped = false;
+    const tick = async () => {
+      if (!document.hidden) {
+        try {
+          const res = await fetch('/api/version');
+          if (!res.ok) throw new Error();
+          const { version } = await res.json();
+          setOnline(true);
+          if (version !== versionRef.current) await load(version);
+        } catch { setOnline(false); }
+      }
+      if (!stopped) timer = setTimeout(tick, tokenRef.current ? 3000 : 5000);
     };
-    connect();
-    poll = setInterval(load, 30000);
-    return () => { es?.close(); clearTimeout(retry); clearInterval(poll); };
+    timer = setTimeout(tick, 3000);
+    const onVis = () => { if (!document.hidden) { clearTimeout(timer); tick(); } };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { stopped = true; clearTimeout(timer); document.removeEventListener('visibilitychange', onVis); };
   }, [load]);
 
   const dispatch = useCallback(async (action, { silent = false } = {}) => {
@@ -66,6 +77,7 @@ export function StoreProvider({ children }) {
         ({ res, body } = await send({ ...action, force: true }));
       }
       if (res.status === 401) { setToken(null); toast('פג תוקף ההתחברות - התחבר מחדש', 'err'); return false; }
+      if (res.status === 409) { toast(body.error, 'err'); load(); return false; }
       if (!res.ok) { toast(body.error || 'שגיאה', 'err'); return false; }
       versionRef.current = body.state.version;
       setState(body.state);
@@ -75,7 +87,7 @@ export function StoreProvider({ children }) {
       toast('אין חיבור לשרת - השינוי לא נשמר', 'err');
       return false;
     }
-  }, [confirm, toast]);
+  }, [confirm, toast, load]);
 
   const login = async (password) => {
     const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });

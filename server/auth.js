@@ -1,46 +1,65 @@
 // Server-side admin authentication: scrypt password hash + HMAC-signed tokens.
+// The auth document is cached briefly so serverless instances stay cheap but pick up password changes.
 import crypto from 'node:crypto';
-import { loadDoc, saveDoc } from './store.js';
+import { getDoc, putDoc } from './store.js';
 
 let auth = null;
+let loadedAt = 0;
+const CACHE_MS = 30_000;
 const TOKEN_TTL = 1000 * 60 * 60 * 24 * 3; // 3 days
 
 const hash = (pw, salt) => crypto.scryptSync(pw, salt, 64).toString('hex');
 
-export async function initAuth() {
-  auth = await loadDoc('auth', () => null);
-  if (!auth) {
+export async function ensureAuth(force = false) {
+  if (auth && !force && Date.now() - loadedAt < CACHE_MS) return auth;
+  const doc = await getDoc('auth');
+  if (doc?.data?.hash) {
+    auth = doc.data;
+  } else {
     const salt = crypto.randomBytes(16).toString('hex');
-    auth = { salt, hash: hash(process.env.ADMIN_PASSWORD || 'sport2027', salt), secret: crypto.randomBytes(32).toString('hex') };
-    await saveDoc('auth', auth);
+    auth = { salt, hash: hash(process.env.ADMIN_PASSWORD || 'sport2027', salt), secret: crypto.randomBytes(32).toString('hex'), version: 1 };
+    await putDoc('auth', auth);
   }
+  loadedAt = Date.now();
+  return auth;
 }
 
-export function checkPassword(pw) {
+export async function checkPassword(pw) {
   if (typeof pw !== 'string' || !pw) return false;
-  const a = Buffer.from(hash(pw, auth.salt), 'hex'), b = Buffer.from(auth.hash, 'hex');
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  const a = await ensureAuth(true);
+  const x = Buffer.from(hash(pw, a.salt), 'hex'), y = Buffer.from(a.hash, 'hex');
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
 export async function setPassword(pw) {
-  auth.salt = crypto.randomBytes(16).toString('hex');
-  auth.hash = hash(pw, auth.salt);
-  auth.secret = crypto.randomBytes(32).toString('hex'); // invalidates existing sessions
-  await saveDoc('auth', auth);
+  const a = await ensureAuth(true);
+  const salt = crypto.randomBytes(16).toString('hex');
+  auth = { salt, hash: hash(pw, salt), secret: crypto.randomBytes(32).toString('hex'), version: (a.version || 1) + 1 }; // new secret = log out other devices
+  await putDoc('auth', auth);
+  loadedAt = Date.now();
 }
 
-const sign = (payload) => crypto.createHmac('sha256', auth.secret).update(payload).digest('base64url');
+const sign = (secret, payload) => crypto.createHmac('sha256', secret).update(payload).digest('base64url');
 
-export function issueToken() {
+export async function issueToken() {
+  const a = await ensureAuth();
   const payload = Buffer.from(JSON.stringify({ exp: Date.now() + TOKEN_TTL })).toString('base64url');
-  return `${payload}.${sign(payload)}`;
+  return `${payload}.${sign(a.secret, payload)}`;
 }
 
-export function verifyToken(token) {
+export async function verifyToken(token) {
   if (!token || typeof token !== 'string') return false;
   const [payload, sig] = token.split('.');
   if (!payload || !sig) return false;
-  const good = sign(payload);
-  if (good.length !== sig.length || !crypto.timingSafeEqual(Buffer.from(good), Buffer.from(sig))) return false;
+  const ok = (secret) => {
+    const good = sign(secret, payload);
+    return good.length === sig.length && crypto.timingSafeEqual(Buffer.from(good), Buffer.from(sig));
+  };
+  let a = await ensureAuth();
+  if (!ok(a.secret)) {
+    // maybe another instance changed the password recently - re-read once
+    a = await ensureAuth(true);
+    if (!ok(a.secret)) return false;
+  }
   try { return JSON.parse(Buffer.from(payload, 'base64url').toString()).exp > Date.now(); } catch { return false; }
 }

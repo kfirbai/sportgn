@@ -19,12 +19,14 @@ npm start
 הסיסמה ההתחלתית היא `sport2027` (או הערך של משתנה הסביבה `ADMIN_PASSWORD` בהפעלה הראשונה).
 השרת שומר רק hash (scrypt), והסיסמה לא מופיעה בקוד של הדפדפן. אפשר להחליף אותה ב"הגדרות אירוע".
 
-## אחסון נתונים
+## אחסון נתונים ואירוח
 
-- **ברירת מחדל:** קובץ JSON בתיקייה `data/` (משנים עם `DATA_DIR`). בשרת צריך דיסק קבוע.
-- **Supabase (לאירוח בענן בלי דיסק):** יוצרים טבלה
-  `create table sportsday_state (id text primary key, data jsonb, updated_at timestamptz);`
-  ומגדירים `SUPABASE_URL` ו-`SUPABASE_SERVICE_KEY` (מפתח service role, רק בצד השרת).
+- **Vercel + Supabase (ההתקנה הפעילה):** הרצת `supabase/setup.sql` פעם אחת ב-SQL Editor של Supabase,
+  ואז הגדרת משתני סביבה ב-Vercel: `SUPABASE_URL`, `SUPABASE_KEY` (מפתח publishable/anon) ו-`STORE_SECRET` (סוד של השרת בלבד).
+  הטבלה סגורה לגישה ציבורית, והגישה אליה עוברת רק דרך פונקציות שבודקות את הסוד. בקובץ ה-SQL נשמר רק ה-hash של הסוד.
+- **שרת Node רגיל / Docker:** בלי משתני Supabase הנתונים נשמרים כקבצי JSON ב-`DATA_DIR` (צריך דיסק קבוע).
+
+עדכונים חיים: הדפדפן בודק כל כמה שניות את `/api/version`, תשובה שנשמרת ב-CDN, ומוריד נתונים רק כשיש שינוי.
 
 גיבוי ושחזור: "הגדרות אירוע" ← "הורדת גיבוי". מומלץ להוריד גיבוי לפני האירוע ובמהלכו.
 

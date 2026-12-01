@@ -1,50 +1,65 @@
-// Persistence: local JSON file (default) or Supabase (if SUPABASE_URL + SUPABASE_SERVICE_KEY are set).
+// Persistence backends.
+// - Supabase (SUPABASE_URL + SUPABASE_KEY + STORE_SECRET): documents live in a table that only
+//   SECURITY DEFINER functions can touch, and those functions check STORE_SECRET (server-only env var).
+// - File (default): JSON files in DATA_DIR. Used for local / single-server hosting.
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { defaultState } from '../shared/defaults.js';
 
-const DATA_DIR = process.env.DATA_DIR || path.resolve('data');
-const FILE = path.join(DATA_DIR, 'state.json');
-const SB_URL = process.env.SUPABASE_URL;
-const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
-const SB_TABLE = process.env.SUPABASE_TABLE || 'sportsday_state';
+const SB_URL = process.env.SUPABASE_URL?.replace(/\/$/, '');
+const SB_KEY = process.env.SUPABASE_KEY;
+const SECRET = process.env.STORE_SECRET;
+const DATA_DIR = process.env.DATA_DIR || (process.env.VERCEL ? '/tmp/sportsday-data' : path.resolve('data'));
 
-async function sb(method, query = '', body) {
-  const res = await fetch(`${SB_URL}/rest/v1/${SB_TABLE}${query}`, {
-    method,
-    headers: {
-      apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json',
-      Prefer: 'resolution=merge-duplicates,return=minimal',
-    },
-    body: body ? JSON.stringify(body) : undefined,
+export const storeKind = SB_URL && SB_KEY && SECRET ? 'supabase' : 'file';
+
+export class ConflictError extends Error {}
+
+async function rpc(fn, args) {
+  const res = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args),
   });
-  if (!res.ok) throw new Error(`Supabase ${method} failed: ${res.status} ${await res.text()}`);
-  return method === 'GET' ? res.json() : null;
+  const text = await res.text();
+  if (!res.ok) {
+    if (text.includes('version_conflict')) throw new ConflictError('conflict');
+    throw new Error(`Supabase ${fn} failed: ${res.status} ${text}`);
+  }
+  return text ? JSON.parse(text) : null;
 }
 
-export const storeKind = SB_URL && SB_KEY ? 'supabase' : 'file';
+const file = (id) => path.join(DATA_DIR, `${id}.json`);
 
-export async function loadDoc(id, fallback) {
-  if (storeKind === 'supabase') {
-    const rows = await sb('GET', `?id=eq.${id}&select=data`);
-    return rows[0]?.data ?? fallback();
-  }
+/** @returns {Promise<{data:any, version:number}|null>} */
+export async function getDoc(id) {
+  if (storeKind === 'supabase') return rpc('sd_get', { p_secret: SECRET, p_id: id });
   try {
-    return JSON.parse(await fs.readFile(id === 'state' ? FILE : path.join(DATA_DIR, `${id}.json`), 'utf8'));
+    const data = JSON.parse(await fs.readFile(file(id), 'utf8'));
+    return { data, version: data?.version ?? 0 };
   } catch (e) {
-    if (e.code !== 'ENOENT') throw e;
-    return fallback();
+    if (e.code === 'ENOENT') return null;
+    throw e;
   }
 }
 
-export async function saveDoc(id, data) {
-  if (storeKind === 'supabase') return sb('POST', '', { id, data, updated_at: new Date().toISOString() });
+/** Saves a document. If expectedVersion is a number, fails with ConflictError when the stored version differs. */
+export async function putDoc(id, data, expectedVersion = null) {
+  const version = data?.version ?? 0;
+  if (storeKind === 'supabase') {
+    await rpc('sd_put', { p_secret: SECRET, p_id: id, p_data: data, p_version: version, p_expected: expectedVersion });
+    return;
+  }
+  if (expectedVersion !== null) {
+    const cur = await getDoc(id);
+    if ((cur?.version ?? null) !== expectedVersion && cur) throw new ConflictError('conflict');
+  }
   await fs.mkdir(DATA_DIR, { recursive: true });
-  const file = id === 'state' ? FILE : path.join(DATA_DIR, `${id}.json`);
-  const tmp = file + '.tmp';
+  const tmp = file(id) + '.tmp';
   await fs.writeFile(tmp, JSON.stringify(data));
-  await fs.rename(tmp, file);
+  await fs.rename(tmp, file(id));
 }
 
-export const loadState = () => loadDoc('state', defaultState);
-export const saveState = (s) => saveDoc('state', s);
+export async function getVersion(id = 'state') {
+  if (storeKind === 'supabase') return (await rpc('sd_version', { p_id: id })) ?? 0;
+  return (await getDoc(id))?.version ?? 0;
+}
