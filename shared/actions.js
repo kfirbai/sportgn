@@ -1,6 +1,7 @@
 // All state mutations. apply(state, action) mutates `state` in place and returns a message.
 // Throws UserError on invalid input, or UserError with code 'CONFIRM' when force is required.
 import { COMP_KEYS, defaultState, uid } from './defaults.js';
+import { migrate } from './migrate.js';
 import {
   UserError, validateResult, propagate, dependents, clearResult, gameById, compGames, isKO, computePlacements,
   buildGroupSchedule, drawBracket, buildBracketGames, groupStandings, compParticipants, KO_ORDER,
@@ -56,12 +57,19 @@ const handlers = {
   },
   'scoring.update'(state, { patch }) {
     const s = state.settings;
-    if (patch.scoring) {
-      const sc = {};
-      for (const k of ['first', 'second', 'third']) { const n = Number(patch.scoring[k]); if (!Number.isFinite(n) || n < 0) fail('ניקוד לא תקין'); sc[k] = n; }
-      s.scoring = sc;
+    if (patch.placePoints) {
+      const pp = {};
+      for (const k of COMP_KEYS) {
+        const src = patch.placePoints[k] || s.placePoints?.[k] || {};
+        pp[k] = {};
+        for (const f of ['first', 'second', 'third']) {
+          const n = Number(src[f] ?? 0);
+          if (!Number.isFinite(n) || n < 0) fail('ניקוד לא תקין');
+          pp[k][f] = n;
+        }
+      }
+      s.placePoints = pp;
     }
-    if (patch.weights) for (const k of COMP_KEYS) { const n = Number(patch.weights[k]); if (!Number.isFinite(n) || n < 0) fail('משקל לא תקין'); s.weights[k] = n; }
     if ('ttCount' in patch) s.ttCount = !!patch.ttCount;
     if ('ttCombine' in patch) s.ttCombine = !!patch.ttCombine;
     if (patch.overallTiebreakers) s.overallTiebreakers = patch.overallTiebreakers.filter((x) => ['firsts', 'seconds', 'thirds'].includes(x));
@@ -518,7 +526,7 @@ const handlers = {
     if (!data || !data.settings || !data.teams || !data.competitions || !Array.isArray(data.games)) fail('קובץ גיבוי לא תקין');
     confirm('ייבוא הגיבוי יחליף את כל הנתונים הנוכחיים. להמשיך?', force);
     for (const k of Object.keys(state)) delete state[k];
-    Object.assign(state, data);
+    Object.assign(state, migrate(data));
     return 'הגיבוי שוחזר';
   },
 };

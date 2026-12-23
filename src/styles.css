@@ -475,3 +475,16 @@ textarea { resize: vertical; min-height: 90px; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 .sr-score { display: inline-flex; gap: 3px; font-variant-numeric: tabular-nums; }
+
+/* champion + runner-up */
+.champion-wrap { margin-bottom: 16px; }
+.champion-wrap .champion { margin-bottom: 12px; }
+.runner-up { display: flex; align-items: center; justify-content: center; gap: 14px; background: linear-gradient(135deg, #f1f5f9, #e2e8f0); border: 2px solid var(--silver); border-radius: 18px; padding: 14px 18px; color: var(--navy); }
+.runner-up .ru-medal { font-size: 2.6rem; }
+.runner-up div { display: flex; flex-direction: column; text-align: center; }
+.runner-up b { font-size: 1.8rem; font-weight: 900; color: var(--c); }
+.champion-wrap.big .runner-up { font-size: 1.4em; }
+.champ-banner { flex-wrap: wrap; }
+.champ-banner .cb-second { border-inline-start: 2px solid rgba(11, 31, 77, 0.15); padding-inline-start: 16px; }
+.champ-banner .cb-second b { font-size: 1.3rem; }
+.pp-table input { width: 80px !important; text-align: center; margin: 0 auto; display: block; }

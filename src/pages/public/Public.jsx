@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useParams, useSearchParams } from 'react-router-dom';
 import { useStore } from '../../store.jsx';
 import { Confetti, Empty, Section, StatusPill, TeamBadge, useCountdown } from '../../ui.jsx';
-import { Bracket, CompCard, CompStandings, GameCard, OverallTable, Podium, Side, competitionsList, sortGames, TiebreakList } from '../../components/Sports.jsx';
+import { Bracket, ChampionCard, CompCard, CompStandings, GameCard, OverallTable, Podium, ScoringTable, Side, competitionsList, sortGames, TiebreakList } from '../../components/Sports.jsx';
 import { compGames, compStatus, computeOverall, isKO, STAGE_LABEL, STATUS_LABEL } from '../../../shared/logic.js';
 
 export function useCelebrate(id, cond) {
@@ -98,12 +98,14 @@ export function OverallStatus() {
   const o = computeOverall(state);
   const comps = competitionsList(state);
   const done = comps.filter((k) => state.competitions[k].placements?.confirmed).length;
-  if (o.final && !o.unresolvedTop) {
-    const champ = team(o.rows[0].teamId);
+  if (o.final && o.champion) {
+    const champ = team(o.champion.teamId);
+    const second = o.runnerUp ? team(o.runnerUp.teamId) : null;
     return (
       <Link to="/overall" className="champ-banner">
         <span className="trophy">🏆</span>
-        <div><small>אלופת יום הספורט</small><b style={{ color: champ.color }}>{champ.name}</b><small>{o.rows[0].total} נקודות</small></div>
+        <div><small>אלופת יום הספורט</small><b style={{ color: champ.color }}>{champ.name}</b><small>{o.champion.total} נקודות</small></div>
+        {second && <div className="cb-second"><small>🥈 מקום שני</small><b style={{ color: second.color }}>{second.name}</b><small>{o.runnerUp.total} נקודות</small></div>}
       </Link>
     );
   }
@@ -321,20 +323,12 @@ export function Overall() {
   const { state, team } = useStore();
   const o = computeOverall(state);
   const s = state.settings;
-  const celebrate = useCelebrate('overall-' + (o.final ? o.rows[0]?.teamId : ''), o.final && !o.unresolvedTop);
-  const champ = o.final && !o.unresolvedTop ? team(o.rows[0].teamId) : null;
+  const celebrate = useCelebrate('overall-' + (o.final ? o.champion?.teamId : ''), o.final && !!o.champion);
   return (
     <>
       <Confetti run={celebrate} duration={7000} />
       <h1 className="page-title">⭐ סיכום יום הספורט - דירוג כללי</h1>
-      {champ ? (
-        <div className="champion" style={{ '--c': champ.color }}>
-          <div className="champion-trophy">🏆</div>
-          <small>אלופת יום הספורט {s.year}</small>
-          <h2>{champ.name}</h2>
-          <p>{o.rows[0].total} נקודות</p>
-        </div>
-      ) : (
+      {o.final && o.champion ? <ChampionCard o={o} /> : (
         <Section><OverallStatus />{o.final && o.unresolvedTop && <p className="warn">קיים שוויון במקום הראשון - ממתין להכרעת מנהל.</p>}</Section>
       )}
       <Section title={o.final ? 'טבלת הדירוג הסופית' : 'נקודות שנצברו עד כה (לא סופי)'} icon="📊">
@@ -342,11 +336,8 @@ export function Overall() {
         <OverallTable highlight={o.final} />
       </Section>
       <Section title="שיטת הניקוד" icon="ℹ️">
-        <div className="row gap wrap">
-          <span className="score-chip">🥇 מקום 1 = {s.scoring.first} נק׳</span>
-          <span className="score-chip">🥈 מקום 2 = {s.scoring.second} נק׳</span>
-          <span className="score-chip">🥉 מקום 3 = {s.scoring.third} נק׳</span>
-        </div>
+        <ScoringTable />
+        <p className="small muted">שלב הבתים: ניצחון 3 נקודות, תיקו נקודה, הפסד 0. שתי הראשונות בכל בית עולות לחצי הגמר.</p>
         <p className="small muted">בטניס שולחן הנקודות של כל נציג נזקפות לכיתה שהוא מייצג{s.ttCombine ? ' (נקודות שני הנציגים מצטברות)' : ' (נספרת התוצאה הטובה ביותר)'}. שוברי שוויון: מספר מקומות ראשונים, שניים ושלישיים.</p>
       </Section>
     </>

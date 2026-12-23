@@ -406,7 +406,6 @@ export function compStatus(state, key) {
 // ---------- overall ranking ----------
 export function computeOverall(state, { provisional = false } = {}) {
   const s = state.settings;
-  const pts = { 1: s.scoring.first, 2: s.scoring.second, 3: s.scoring.third };
   const comps = COMP_KEYS.filter((k) => state.competitions[k].enabled !== false);
   const rows = {};
   state.teams.filter((t) => t.active).forEach((t) => {
@@ -419,7 +418,8 @@ export function computeOverall(state, { provisional = false } = {}) {
     if (comp.placements?.confirmed) pl = comp.placements;
     else if (provisional) { const p = computePlacements(state, k); pl = p; }
     if (!pl) continue;
-    const w = Number(s.weights?.[k] ?? 1);
+    const pp = s.placePoints?.[k] || { first: 0, second: 0, third: 0 };
+    const pts = { 1: Number(pp.first) || 0, 2: Number(pp.second) || 0, 3: Number(pp.third) || 0 };
     const entries = [];
     if (pl.first) entries.push([pl.first, 1]);
     if (pl.second) entries.push([pl.second, 2]);
@@ -435,7 +435,7 @@ export function computeOverall(state, { provisional = false } = {}) {
       const row = rows[teamId];
       if (!row) continue;
       const c = (row.comps[k] ||= { places: [], points: 0 });
-      const p = pts[place] * w;
+      const p = pts[place];
       if (comp.type === 'individual' && !s.ttCombine) {
         if (p > c.points) { c.points = p; c.places = [{ place, label }]; }
         else if (!c.places.length) c.places.push({ place, label });
@@ -467,7 +467,10 @@ export function computeOverall(state, { provisional = false } = {}) {
   });
   sorted.forEach((r) => { r.tied = sorted.filter((x) => x.rank === r.rank).length > 1; });
   const unresolvedTop = sorted.length > 1 && sorted[0].tied;
-  return { rows: sorted, final: confirmedAll, comps, unresolvedTop };
+  // runner-up: the best class below the champion (only meaningful once the top spot is decided)
+  const second = !unresolvedTop ? sorted.find((r) => r.rank === 2) : null;
+  const unresolvedSecond = !!second && second.tied;
+  return { rows: sorted, final: confirmedAll, comps, unresolvedTop, champion: unresolvedTop ? null : sorted[0] || null, runnerUp: unresolvedSecond ? null : second || null, unresolvedSecond };
 }
 
 // ---------- public view ----------

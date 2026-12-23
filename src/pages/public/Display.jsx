@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../../store.jsx';
 import { Confetti } from '../../ui.jsx';
-import { Bracket, CompStandings, GameCard, OverallTable, Podium, competitionsList, sortGames } from '../../components/Sports.jsx';
+import { Bracket, ChampionCard, CompStandings, GameCard, OverallTable, Podium, competitionsList, sortGames } from '../../components/Sports.jsx';
 import { compGames, computeOverall, isKO } from '../../../shared/logic.js';
 import { OverallStatus } from './Public.jsx';
 
@@ -13,13 +13,13 @@ export default function Display() {
   const [clock, setClock] = useState(new Date());
   const s = state.settings;
   const o = computeOverall(state);
-  const champ = o.final && !o.unresolvedTop ? team(o.rows[0].teamId) : null;
+  const champ = o.final && o.champion ? team(o.champion.teamId) : null;
 
   const slides = useMemo(() => {
     const out = [];
     const comps = competitionsList(state);
     const games = state.games.filter((g) => g.status !== 'bye' && comps.includes(g.comp));
-    if (champ) out.push({ key: 'champ', title: '🏆 אלופת יום הספורט', body: 'champ' });
+    if (champ) out.push({ key: 'champ', title: '🏆 אלופת יום הספורט וסגניתה', body: 'champ' });
     const live = sortGames(games.filter((g) => g.status === 'live'));
     const latest = [...games.filter((g) => g.status === 'done')].reverse().slice(0, 6);
     if (live.length || latest.length) out.push({ key: 'now', title: live.length ? '🔴 משוחקים עכשיו ותוצאות אחרונות' : '✅ תוצאות אחרונות', games: [...live, ...latest].slice(0, 8) });
@@ -75,12 +75,7 @@ export default function Display() {
             {cur.podium && <Podium comp={cur.podium} big />}
             {cur.overall && (o.final ? <OverallTable /> : <div className="d-pending"><OverallStatus /></div>)}
             {cur.body === 'champ' && (
-              <div className="champion big" style={{ '--c': champ.color }}>
-                <div className="champion-trophy">🏆</div>
-                <small>אלופת יום הספורט {s.year}</small>
-                <h2>{champ.name}</h2>
-                <p>{o.rows[0].total} נקודות</p>
-              </div>
+              <ChampionCard o={o} big />
             )}
           </div>
         )}

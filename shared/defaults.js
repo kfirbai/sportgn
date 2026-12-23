@@ -27,6 +27,18 @@ function teamComp(key, extra) {
   };
 }
 
+// Points a class earns in the overall ranking for its final placement in each competition.
+export function defaultPlacePoints() {
+  return {
+    basketball: { first: 10, second: 5, third: 0 },
+    pochivoli: { first: 10, second: 5, third: 0 },
+    dodgeball: { first: 10, second: 6, third: 3 },
+    tabletennis: { first: 10, second: 6, third: 3 },
+  };
+}
+
+export const SCHEMA_VERSION = 2;
+
 export function defaultState() {
   const teams = TEAM_NAMES.map((name, i) => ({
     id: 't' + (i + 1),
@@ -37,6 +49,7 @@ export function defaultState() {
   }));
   return {
     version: 1,
+    schemaVersion: SCHEMA_VERSION,
     settings: {
       schoolName: 'בית ספר גן נחום',
       title: 'יום הספורט בית ספר גן נחום 2026/27',
@@ -47,8 +60,7 @@ export function defaultState() {
       showCountdown: true,
       logo: null,
       banner: null,
-      scoring: { first: 50, second: 40, third: 30 },
-      weights: { basketball: 1, dodgeball: 1, pochivoli: 1, tabletennis: 1 },
+      placePoints: defaultPlacePoints(),
       ttCount: true,
       ttCombine: true,
       overallTiebreakers: ['firsts', 'seconds', 'thirds'],
@@ -63,12 +75,13 @@ export function defaultState() {
         color: '#f97316',
         playersPerTeam: 5,
         audience: 'מעורב',
+        allowDraws: true,
         gameDuration: '2 מחציות × 6 דקות',
         format: 'שלב בתים ← חצי גמר ← גמר',
         scoreMode: 'free',
         requireScore: true,
         rules:
-          '5 שחקנים על המגרש מכל קבוצה.\nהמשחק נמשך לפי הזמן שנקבע; הקבוצה עם מספר הנקודות הגבוה בסיום מנצחת.\nבשלבי הנוקאאוט אין תיקו - במקרה של שוויון משחקים הארכה / זריקת עונשין.\nעבירות ופסיקות לפי הנחיית השופט.',
+          '5 שחקנים על המגרש מכל קבוצה.\nהמשחק נמשך לפי הזמן שנקבע; הקבוצה עם מספר הנקודות הגבוה בסיום מנצחת.\nבשלב הבתים תיקו מזכה בנקודה. בשלבי הנוקאאוט אין תיקו - במקרה של שוויון משחקים הארכה / זריקת עונשין.\nעבירות ופסיקות לפי הנחיית השופט.',
       }),
       dodgeball: teamComp('dodgeball', {
         name: 'מחניים',
@@ -76,6 +89,7 @@ export function defaultState() {
         color: '#db2777',
         playersPerTeam: 10,
         audience: 'בנות',
+        allowDraws: true,
         gameDuration: 'עד פסילת כל השחקניות או לפי זמן',
         format: 'שלב בתים ← חצי גמר ← גמר',
         scoreMode: 'free',

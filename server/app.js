@@ -6,6 +6,7 @@ import { checkPassword, issueToken, verifyToken, setPassword } from './auth.js';
 import { apply } from '../shared/actions.js';
 import { publicView, UserError } from '../shared/logic.js';
 import { defaultState } from '../shared/defaults.js';
+import { migrate } from '../shared/migrate.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -13,7 +14,7 @@ app.use(express.json({ limit: '4mb' }));
 
 async function loadState() {
   const doc = await getDoc('state');
-  if (doc?.data) return doc.data;
+  if (doc?.data) return migrate(doc.data);
   const s = defaultState();
   try { await putDoc('state', s, null); } catch { /* another instance created it */ }
   return s;

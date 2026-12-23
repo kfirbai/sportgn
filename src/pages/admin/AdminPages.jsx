@@ -188,11 +188,11 @@ function TeamRow({ t, sel, onSel }) {
 export function OverallAdmin() {
   const { state, dispatch } = useStore();
   const s = state.settings;
-  const { draft, set, dirty, reset } = useDraft({ scoring: s.scoring, weights: s.weights, ttCount: s.ttCount, ttCombine: s.ttCombine, overallTiebreakers: s.overallTiebreakers });
+  const { draft, set, dirty, reset } = useDraft({ placePoints: s.placePoints, ttCount: s.ttCount, ttCombine: s.ttCombine, overallTiebreakers: s.overallTiebreakers });
   const o = computeOverall(state, { provisional: true });
   const comps = competitionsList(state);
   const [manual, setManual] = useState(s.overallManualOrder?.length ? s.overallManualOrder : o.rows.map((r) => r.teamId));
-  const tied = o.rows.some((r) => r.tied);
+  const tied = o.unresolvedTop || o.unresolvedSecond; // only ties that block crowning champion / runner-up
   const move = (arr, i, d) => { const a = [...arr]; [a[i], a[i + d]] = [a[i + d], a[i]]; return a; };
   return (
     <>
@@ -202,18 +202,24 @@ export function OverallAdmin() {
           const c = state.competitions[k];
           return <span key={k} className={`os-chip ${c.placements?.confirmed ? 'done' : ''}`}>{c.icon} {c.name}: {c.placements?.confirmed ? 'אושר ✓' : 'טרם אושר'}</span>;
         })}</div>
-        <p>{o.final ? <b className="ok">כל התחרויות אושרו - הדירוג הסופי והאלופה מוצגים לציבור 🎉</b> : 'הדירוג הסופי יוצג לציבור רק לאחר אישור הדירוג בכל 4 התחרויות. למטה: חישוב פנימי זמני (כולל תוצאות שטרם אושרו).'}</p>
+        <p>{o.final ? <b className="ok">כל התחרויות אושרו - הדירוג הסופי, האלופה והסגנית מוצגים לציבור 🎉</b> : 'הדירוג הסופי יוצג לציבור רק לאחר אישור הדירוג בכל 4 התחרויות. למטה: חישוב פנימי זמני (כולל תוצאות שטרם אושרו).'}</p>
       </Section>
       <Section title={o.final ? 'הדירוג הסופי' : 'חישוב זמני (פנימי בלבד)'} icon="📊"><OverallTable provisional /></Section>
       <Section title="הגדרות ניקוד" icon="🧮">
-        <div className="form-grid">
-          {[['first', '🥇 מקום 1'], ['second', '🥈 מקום 2'], ['third', '🥉 מקום 3']].map(([k, l]) => (
-            <label key={k} className="field">{l}<input type="number" min="0" value={draft.scoring[k]} onChange={(e) => set('scoring', { ...draft.scoring, [k]: e.target.value })} /></label>
-          ))}
-        </div>
-        <h4>משקל לכל תחרות (מכפיל)</h4>
-        <div className="form-grid">
-          {COMP_KEYS.map((k) => <label key={k} className="field">{state.competitions[k].icon} {state.competitions[k].name}<input type="number" min="0" step="0.5" value={draft.weights[k]} onChange={(e) => set('weights', { ...draft.weights, [k]: e.target.value })} /></label>)}
+        <p className="small muted">נקודות שהכיתה מקבלת בדירוג הכללי לפי המקום הסופי שלה בכל תחרות.</p>
+        <div className="table-wrap">
+          <table className="table pp-table">
+            <thead><tr><th className="ta-start">תחרות</th><th>🥇 מקום 1</th><th>🥈 מקום 2</th><th>🥉 מקום 3</th></tr></thead>
+            <tbody>{COMP_KEYS.map((k) => (
+              <tr key={k}>
+                <td className="ta-start"><b>{state.competitions[k].icon} {state.competitions[k].name}</b></td>
+                {['first', 'second', 'third'].map((f) => (
+                  <td key={f}><input type="number" min="0" aria-label={`${state.competitions[k].name} ${f}`} value={draft.placePoints?.[k]?.[f] ?? 0}
+                    onChange={(e) => set('placePoints', { ...draft.placePoints, [k]: { ...draft.placePoints?.[k], [f]: e.target.value } })} /></td>
+                ))}
+              </tr>
+            ))}</tbody>
+          </table>
         </div>
         <h4>טניס שולחן</h4>
         <label className="check"><input type="checkbox" checked={draft.ttCount} onChange={(e) => set('ttCount', e.target.checked)} /> נקודות טניס שולחן נזקפות לכיתות</label>
@@ -224,7 +230,7 @@ export function OverallAdmin() {
         <SaveBar dirty={dirty} onReset={reset} onSave={() => dispatch({ type: 'scoring.update', patch: draft })} />
       </Section>
       <Section title="הכרעת מנהל בשוויון" icon="⚖️">
-        {tied ? <p className="warn">יש כרגע שוויון בטבלה. קבעו סדר הכרעה ושמרו.</p> : <p className="small muted">אין כרגע שוויון שלא הוכרע. הסדר כאן משמש רק כשכל שוברי השוויון זהים.</p>}
+        {tied ? <p className="warn">יש שוויון שמונע הכרזה על האלופה או על הסגנית. קבעו סדר הכרעה ושמרו.</p> : <p className="small muted">אין כרגע שוויון שלא הוכרע. הסדר כאן משמש רק כשכל שוברי השוויון זהים.</p>}
         <ol className="order-list">
           {manual.map((id, i) => (
             <li key={id}><TeamBadge team={state.teams.find((t) => t.id === id)} />

@@ -253,3 +253,46 @@ export function TiebreakList({ list }) {
 }
 
 export const competitionsList = (state) => COMP_KEYS.filter((k) => state.competitions[k].enabled !== false);
+
+// Champion + runner-up announcement (only rendered once the overall ranking is final).
+export function ChampionCard({ o, big }) {
+  const { state, team } = useStore();
+  if (!o.champion) return null;
+  const champ = team(o.champion.teamId);
+  const second = o.runnerUp ? team(o.runnerUp.teamId) : null;
+  return (
+    <div className={`champion-wrap ${big ? 'big' : ''}`}>
+      <div className={`champion ${big ? 'big' : ''}`} style={{ '--c': champ.color }}>
+        <div className="champion-trophy">🏆</div>
+        <small>אלופת יום הספורט {state.settings.year}</small>
+        <h2>{champ.name}</h2>
+        <p>{o.champion.total} נקודות</p>
+      </div>
+      {second ? (
+        <div className="runner-up" style={{ '--c': second.color }}>
+          <span className="ru-medal">🥈</span>
+          <div><small>סגנית האלופה - מקום שני</small><b>{second.name}</b><small>{o.runnerUp.total} נקודות</small></div>
+        </div>
+      ) : o.unresolvedSecond ? <p className="warn">קיים שוויון על המקום השני - ממתין להכרעת מנהל.</p> : null}
+    </div>
+  );
+}
+
+// Placement points per competition, as shown to the public.
+export function ScoringTable() {
+  const { state } = useStore();
+  const pp = state.settings.placePoints || {};
+  return (
+    <div className="table-wrap">
+      <table className="table">
+        <thead><tr><th className="ta-start">תחרות</th><th>🥇 מקום 1</th><th>🥈 מקום 2</th><th>🥉 מקום 3</th></tr></thead>
+        <tbody>{competitionsList(state).map((k) => (
+          <tr key={k}>
+            <td className="ta-start"><b>{state.competitions[k].icon} {state.competitions[k].name}</b></td>
+            {['first', 'second', 'third'].map((f) => <td key={f}>{pp[k]?.[f] ? <b>{pp[k][f]} נק׳</b> : <span className="muted">-</span>}</td>)}
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}
