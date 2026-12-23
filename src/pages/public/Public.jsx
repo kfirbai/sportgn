@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useParams, useSearchParams } from 'react-router-
 import { useStore } from '../../store.jsx';
 import { Confetti, Empty, Section, StatusPill, TeamBadge, useCountdown } from '../../ui.jsx';
 import { Bracket, ChampionCard, CompCard, CompStandings, GameCard, OverallTable, Podium, ScoringTable, Side, competitionsList, sortGames, TiebreakList } from '../../components/Sports.jsx';
+import { FactTicker } from '../../components/FactTicker.jsx';
 import { compGames, compStatus, computeOverall, isKO, STAGE_LABEL, STATUS_LABEL } from '../../../shared/logic.js';
 
 export function useCelebrate(id, cond) {
@@ -43,7 +44,7 @@ export function PublicLayout() {
       <header className="topbar">
         <div className="topbar-inner">
           <Brand />
-          <Link to="/display" className="btn btn-sm btn-display" title="מצב תצוגה למסך גדול">📺 <span className="hide-sm">מסך גדול</span></Link>
+          <FactTicker />
         </div>
         <nav className="mainnav" aria-label="ניווט ראשי">
           {NAV.map(([to, label, icon]) => (
