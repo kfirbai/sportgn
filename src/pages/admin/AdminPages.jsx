@@ -312,7 +312,7 @@ export function SettingsAdmin() {
           <div><h4>לוגו בית הספר</h4><ImageInput value={draft.logo} onChange={(v) => set('logo', v)} max={400} /></div>
           <div><h4>תמונת רקע (באנר)</h4><ImageInput value={draft.banner} onChange={(v) => set('banner', v)} max={1600} /></div>
         </div>
-        <h4>מצב תצוגה (מסך גדול)</h4>
+        <h4>מצב תצוגה (מסך גדול) · <a href="/display" target="_blank" rel="noreferrer">פתיחה ↗</a></h4>
         <div className="form-grid">
           <label className="field">שניות לכל שקופית<input type="number" min="5" max="120" value={draft.display.rotateSeconds} onChange={(e) => set('display', { ...draft.display, rotateSeconds: e.target.value })} /></label>
           <label className="check"><input type="checkbox" checked={draft.display.showOverall !== false} onChange={(e) => set('display', { ...draft.display, showOverall: e.target.checked })} /> הצגת שקופית דירוג כללי</label>
